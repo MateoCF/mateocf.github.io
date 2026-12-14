@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Messages</title>
+<style>
+/* VOICE: quiet, familiar, a phone you already know how to use
+   IDEA: a mobile messaging thread where the other side is quietly a model
+   PICTURE: the phone itself, full-height thread, blue and grey bubbles with tails
+   COLOUR and TYPE: system blue #0a84ff, bubble grey, white/black grounds; system UI font
+   LAYOUT: device frame centred on desktop, edge-to-edge below 600px */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9e9ee,#0b0b0d);--screen:light-dark(#fff,#000);--ink:light-dark(#000,#fff);
+--muted:light-dark(#8a8a8e,#8d8d93);--grey:light-dark(#e9e9eb,#26252a);--blue:#0a84ff;
+--bar:light-dark(rgba(249,249,249,.86),rgba(22,22,24,.86));--line:light-dark(#d8d8dc,#2c2c2f);
+--field:light-dark(#fff,#1c1c1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;display:grid;place-items:center;overflow:hidden;-webkit-font-smoothing:antialiased}
+.phone{width:390px;height:min(844px,calc(100vh - 40px));background:var(--screen);border-radius:54px;box-shadow:0 0 0 11px light-dark(#1d1d1f,#2a2a2d),0 0 0 12px light-dark(#3a3a3c,#444),0 30px 80px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.status{height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 32px 0;font-weight:600;font-size:16px}
+.island{position:absolute;top:11px;left:50%;translate:-50% 0;width:122px;height:35px;background:#000;border-radius:20px}
+.sicons{display:flex;gap:6px;align-items:center}
+header{flex:none;display:grid;grid-template-columns:70px 1fr 70px;align-items:start;padding:2px 10px 8px;background:var(--bar);backdrop-filter:blur(20px);border-bottom:.5px solid var(--line);z-index:2}
+.back{color:var(--blue);display:flex;align-items:center;gap:2px;font-size:17px;padding-top:12px;background:none;border:0;cursor:pointer}
+.who{display:flex;flex-direction:column;align-items:center;gap:3px}
+.av{width:52px;height:52px;border-radius:50%;background:linear-gradient(180deg,#a5aab4,#868b95);display:grid;place-items:center;overflow:hidden}
+.name{font-size:12px;display:flex;align-items:center;gap:2px}
+.name small{color:var(--muted);font-size:11px}
+.vid{justify-self:end;padding-top:14px;color:var(--blue)}
+#thread{flex:1;overflow-y:auto;padding:10px 14px 6px;display:flex;flex-direction:column;gap:2px;scroll-behavior:smooth}
+.stamp{text-align:center;color:var(--muted);font-size:11.5px;margin:10px 0 8px}
+.stamp b{font-weight:600}
+.row{display:flex;flex-direction:column;max-width:78%}
+.row.me{align-self:flex-end;align-items:flex-end}
+.row.ai{align-self:flex-start;align-items:flex-start}
+.row+.row.me:not(.cont),.row+.row.ai:not(.cont){margin-top:8px}
+.b{padding:7px 13px 8px;border-radius:19px;position:relative;white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;line-height:1.3}
+.me .b{background:var(--blue);color:#fff}
+.ai .b{background:var(--grey);color:var(--ink)}
+.row.tail .b::before,.row.tail .b::after{content:"";position:absolute;bottom:0;height:20px}
+.me.tail .b::before{right:-7px;width:20px;background:var(--blue);border-bottom-left-radius:16px 14px}
+.me.tail .b::after{right:-26px;width:26px;background:var(--screen);border-bottom-left-radius:10px}
+.ai.tail .b::before{left:-7px;width:20px;background:var(--grey);border-bottom-right-radius:16px 14px}
+.ai.tail .b::after{left:-26px;width:26px;background:var(--screen);border-bottom-right-radius:10px}
+.b.err{background:transparent;border:1px solid var(--line);color:var(--muted);font-size:15px}
+.meta{display:flex;align-items:center;gap:4px;margin:3px 4px 0;color:var(--muted);font-size:11.5px;min-height:18px}
+.tool{border:0;background:none;color:var(--muted);padding:3px 5px;border-radius:8px;display:inline-flex;align-items:center;gap:3px;cursor:pointer;font:inherit;opacity:.75;transition:opacity .15s,background .15s}
+.tool:hover,.tool:focus-visible{opacity:1;background:var(--grey)}
+.tool:disabled{opacity:.3;cursor:default;background:none}
+.tool svg{width:13px;height:13px}
+.ver{font-variant-numeric:tabular-nums;padding:0 1px}
+.efftag{font-size:10.5px;letter-spacing:.01em;opacity:.8}
+.typing{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--muted)}
+.typing span{background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 35%,var(--ink) 50%,var(--muted) 65%,var(--muted) 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite;transition:opacity .25s}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-150% 0}}
+.typing span.out{opacity:0}
+.pop{animation:pop .22s ease-out}
+@keyframes pop{from{transform:scale(.85) translateY(6px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pop,.typing span{animation:none}#thread{scroll-behavior:auto}}
+footer{flex:none;padding:6px 10px calc(10px + env(safe-area-inset-bottom));background:var(--screen)}
+.effbtn{flex:none;align-self:flex-end;display:inline-flex;align-items:center;gap:5px;border:0;background:none;color:var(--blue);font-weight:600;font-size:13px;line-height:1;font-family:inherit;padding:0 8px;height:30px;border-radius:15px;margin:0 2px 1px 4px;cursor:pointer;white-space:nowrap;transition:background .15s}
+.effbtn:hover,.effbtn[aria-expanded=true]{background:light-dark(rgba(10,132,255,.1),rgba(10,132,255,.2))}
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+.bars i{width:3px;border-radius:1.5px;background:currentColor;opacity:.28}
+.bars i:nth-child(1){height:5px}.bars i:nth-child(2){height:8.5px}.bars i:nth-child(3){height:12px}
+.bars i.on{opacity:1}
+.menu{position:absolute;right:12px;bottom:calc(100% - 2px);width:262px;background:var(--bar);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.22),0 0 0 .5px var(--line);overflow:hidden;transform-origin:bottom right;animation:menu .16s ease-out;z-index:5}
+.menu[hidden]{display:none}
+.menu h3{margin:0;padding:9px 14px 6px;font-size:12px;font-weight:500;color:var(--muted);border-bottom:.5px solid var(--line)}
+.menu button{display:grid;grid-template-columns:18px 1fr auto;gap:0 8px;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:9px 14px;cursor:pointer;border-bottom:.5px solid var(--line)}
+.menu button:last-child{border-bottom:0}
+.menu button:hover,.menu button:focus-visible{background:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.07));outline:none}
+.menu .ck{grid-row:span 2;color:var(--blue);font-size:15px;visibility:hidden;padding-top:1px}
+.menu [aria-checked=true] .ck{visibility:visible}
+.menu .bars{grid-row:span 2;align-self:center;color:var(--blue)}
+.menu .t{font-size:16px}.menu .d{font-size:12px;color:var(--muted)}
+@keyframes menu{from{opacity:0;transform:scale(.9)}}
+footer{position:relative}
+.effbtn:focus-visible,.tool:focus-visible,.send:focus-visible,.plus:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.menu{animation:none}}
+.intro{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.4);transition:background .35s}
+.intro.out{background:rgba(0,0,0,0);pointer-events:none}
+.intro[hidden]{display:none}
+.island{z-index:30}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:58px;display:flex;flex-direction:column;background:light-dark(#fff,#1c1c1e);border-radius:38px 38px 0 0;box-shadow:0 -1px 0 rgba(0,0,0,.04),0 -10px 40px rgba(0,0,0,.18);animation:sheetin .45s cubic-bezier(.2,.9,.25,1);transition:transform .35s cubic-bezier(.4,0,.8,.6)}
+.intro.out .sheet{transform:translateY(105%)}
+.sheet .body{flex:1;overflow-y:auto;padding:52px 34px 16px;text-align:center}
+.appicon{width:72px;height:72px;margin:0 auto 22px;border-radius:17px;background:linear-gradient(180deg,#4aa3ff,#0a6cff);display:grid;place-items:center;box-shadow:0 4px 14px rgba(10,108,255,.3)}
+.sheet h2{margin:0 0 16px;font-size:32px;font-weight:700;line-height:1.1;letter-spacing:-.01em}
+.sheet .sub{margin:0 0 18px;font-size:15px;color:var(--muted)}
+.sheet .sub a{color:var(--blue);text-decoration:none}.sheet .sub a:hover{text-decoration:underline}.sheet .sub a:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+.sheet p{margin:0 0 14px;font-size:16px;line-height:1.42;color:light-dark(#3c3c43,#ebebf5);text-wrap:pretty}
+.sheet p:last-child{margin-bottom:0}
+.sheet .foot{flex:none;padding:12px 26px calc(34px + env(safe-area-inset-bottom))}
+.sheet .foot button{display:block;width:100%;height:52px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-weight:600;font-size:17px;line-height:1;font-family:inherit;cursor:pointer}
+.sheet .foot button:active{opacity:.75}
+.sheet .foot button:focus-visible{outline:3px solid light-dark(rgba(10,132,255,.4),rgba(10,132,255,.6));outline-offset:2px}
+@keyframes sheetin{from{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){.sheet{animation:none;transition:none}.intro{transition:none}}
+@media(max-width:600px),(max-height:700px){.sheet{top:calc(12px + env(safe-area-inset-top));border-radius:14px 14px 0 0}.sheet .body{padding-top:36px}.sheet .foot{padding-bottom:calc(20px + env(safe-area-inset-bottom))}}
+.compose{display:flex;align-items:flex-end;gap:8px}
+.plus{width:34px;height:34px;flex:none;border-radius:50%;border:0;background:var(--grey);color:var(--muted);display:grid;place-items:center;font-size:22px;cursor:pointer}
+.field{flex:1;display:flex;align-items:flex-end;border:1px solid var(--line);border-radius:19px;background:var(--field);padding:2px 3px 2px 13px}
+textarea{flex:1;border:0;background:none;color:var(--ink);font-size:16px;line-height:1.3;font-family:inherit;resize:none;padding:6px 0;max-height:120px;outline:none}
+textarea::placeholder{color:var(--muted)}
+.send{width:30px;height:30px;flex:none;border-radius:50%;border:0;background:var(--blue);color:#fff;display:grid;place-items:center;cursor:pointer;margin-bottom:1px}
+.send:disabled{background:var(--line);cursor:default}
+.send.stop{background:var(--ink);color:var(--screen)}
+.kb{--kbg:light-dark(#d1d4da,#2b2b2e);--key:light-dark(#fff,#6c6c70);--fn:light-dark(#abb1bc,#47474b);--kink:light-dark(#000,#fff);
+  background:var(--kbg);margin:8px -10px 0;padding:8px 3px 0;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.kb[hidden]{display:none}
+.kr{display:flex;justify-content:center;gap:6px;margin-bottom:11px}
+.k{flex:0 0 calc((100% - 54px)/10);height:42px;border:0;border-radius:5px;background:var(--key);color:var(--kink);font:400 22px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;box-shadow:0 1px 0 rgba(0,0,0,.3);display:grid;place-items:center;padding:0;cursor:pointer;position:relative}
+.k.fn{background:var(--fn);font-size:15px;flex-basis:calc((100% - 54px)/10*1.32)}
+.k.wide{flex-basis:calc((100% - 54px)/10*1.32)}
+.k.space{flex:1 1 auto;font-size:15px}
+.k.ret{flex-basis:calc((100% - 54px)/10*2.3);font-size:15px}
+.k.ret.go{background:var(--blue);color:#fff}
+.k.sh.on{background:var(--key)}
+.k svg{width:22px;height:22px}
+.k:active,.k.hit{background:var(--fn)}
+.k.fn:active,.k.fn.hit{background:var(--key)}
+.k:not(.fn):not(.space):not(.ret):active::after,.k.pop::after{content:attr(data-c);position:absolute;bottom:calc(100% + 2px);left:50%;translate:-50% 0;min-width:46px;height:54px;padding:0 6px;border-radius:8px;background:var(--key);box-shadow:0 2px 8px rgba(0,0,0,.25);display:grid;place-items:center;font-size:32px;pointer-events:none;z-index:3}
+.kb .bot{display:flex;justify-content:space-between;align-items:center;padding:2px 22px 0;height:52px;color:var(--muted)}
+.kb .bot svg{width:26px;height:26px}
+.kb .home{margin:0 auto}
+footer.kbon{padding-bottom:0}
+footer.kbon>.home{display:none}
+.home{width:134px;height:5px;border-radius:3px;background:var(--ink);margin:4px auto 0;opacity:.9}
+.note{font-size:11px;color:var(--muted);text-align:center;margin-top:4px}
+@media(max-width:600px),(max-height:700px){
+  body{place-items:stretch}
+  .phone{width:100%;height:100dvh;border-radius:0;box-shadow:none}
+  .status,.island,.home,.kb{display:none!important}
+  footer.kbon{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  header{padding-top:calc(4px + env(safe-area-inset-top))}
+}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="island"></div>
+  <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle" aria-describedby="introText">
+    <div class="sheet">
+      <div class="body">
+        <div class="appicon" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 40 40"><path d="M20 7C11.2 7 4 12.8 4 20c0 4 2.2 7.5 5.6 9.9-.3 2-1.3 3.9-2.9 5.3 3.2-.2 6.1-1.3 8.2-3.2 1.6.4 3.3.6 5.1.6 8.8 0 16-5.8 16-13S28.8 7 20 7z" fill="#fff"/><circle cx="13.5" cy="20" r="2.1" fill="#0a6cff"/><circle cx="20" cy="20" r="2.1" fill="#0a6cff"/><circle cx="26.5" cy="20" r="2.1" fill="#0a6cff"/></svg></div>
+        <h2 id="introTitle">Typing…</h2>
+        <p class="sub">By: <a href="https://mateo.ooo" target="_blank" rel="noopener">mateo.ooo</a></p>
+        <p id="introText">We gave AI the interface of texting so it would feel familiar. But familiarity goes both ways.</p>
+        <p>An AI that texts you at midnight, piles on messages, or ghosts you mid‑conversation would feel strangely personal. A friend who asks you to regenerate your reply, or to put in more effort, would feel strangely mechanical.</p>
+        <p>Talk with Jordan, and notice that interface design doesn't stop at usability. It shapes how we treat each other.</p>
+      </div>
+      <div class="foot"><button type="button" id="introGo">Continue</button></div>
+    </div>
+  </div>
+  <div class="status"><span id="clock">9:41</span><span class="sicons" aria-hidden="true">
+    <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></svg>
+    <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><rect x="24" y="4" width="1.5" height="4" rx=".7" fill="currentColor" opacity=".4"/></svg>
+  </span></div>
+  <header>
+    <button class="back" id="clear" title="Start a new conversation" aria-label="New conversation"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>New</span></button>
+    <div class="who">
+      <div class="av" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 52 52"><circle cx="26" cy="20" r="9" fill="#fff"/><path d="M8.5 44.5c3.4-7.4 10-11.5 17.5-11.5s14.1 4.1 17.5 11.5A25.9 25.9 0 0 1 26 52a25.9 25.9 0 0 1-17.5-7.5z" fill="#fff"/></svg></div>
+      <div class="name">Jordan <small>›</small></div>
+    </div>
+    <div class="vid" aria-hidden="true"><svg width="28" height="20" viewBox="0 0 28 20"><rect x="1" y="3" width="18" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 8l6-4v12l-6-4z" fill="currentColor"/></svg></div>
+  </header>
+  <main id="thread" aria-live="polite"></main>
+  <footer>
+    <div class="menu" id="menu" role="menu" aria-label="Response effort" hidden>
+      <h3>Response effort</h3>
+      <button role="menuitemradio" data-e="low"><span class="ck">✓</span><span class="t">Low</span><span class="bars" aria-hidden="true"><i class="on"></i><i class=""></i><i class=""></i></span><span class="d">Fastest, brief replies</span></button>
+      <button role="menuitemradio" data-e="medium"><span class="ck">✓</span><span class="t">Medium</span><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class=""></i></span><span class="d">Balanced</span></button>
+      <button role="menuitemradio" data-e="high"><span class="ck">✓</span><span class="t">High</span><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="d">Thinks longer before replying</span></button>
+    </div>
+    <form class="compose" id="form">
+      <button type="button" class="plus" aria-label="Attachments (not available)" tabindex="-1">+</button>
+      <div class="field">
+        <textarea id="input" rows="1" placeholder="iMessage" aria-label="Message"></textarea>
+        <button type="button" class="effbtn" id="effbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" title="Response effort"><span class="bars" id="effbars" aria-hidden="true"><i></i><i></i><i></i></span><span id="efftxt">Medium</span></button>
+        <button class="send" id="send" type="submit" aria-label="Send" disabled><svg width="14" height="16" viewBox="0 0 14 16"><path d="M7 14V2M1.5 7.5 7 2l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </form>
+    <div class="kb" id="kb" hidden aria-hidden="true"><div id="keys"></div>
+      <div class="bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 14.5c1 1.4 2.1 2 3.5 2s2.5-.6 3.5-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/></svg><div class="home"></div><svg viewBox="0 0 24 24"><rect x="8.5" y="3" width="7" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+    </div>
+    <div class="home"></div>
+  </footer>
+</div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const thread = $('#thread'), input = $('#input'), send = $('#send'), form = $('#form');
+const ICON = {
+  regen:'<svg viewBox="0 0 16 16"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 2v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  prev:'<svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  next:'<svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  copy:'<svg viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 10.5V4a1.5 1.5 0 0 1 1.5-1.5H10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+  send:'<svg width="14" height="16" viewBox="0 0 14 16"><path d="M7 14V2M1.5 7.5 7 2l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  stop:'<svg width="10" height="10" viewBox="0 0 10 10"><rect width="10" height="10" rx="2" fill="currentColor"/></svg>'
+};
+let effort = 'medium';
+try { effort = localStorage.getItem('effort') || 'medium'; } catch(e) {}
+let msgs = [];            // {role:'user'|'assistant', text, effort, versions:[], v, err}
+let busy = null;          // AbortController
+const started = new Date();
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtTime = d => d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+$('#clock').textContent = fmtTime(new Date()).replace(/\s?[AP]M/i,'');
+
+function setEffort(e){
+  effort = e;
+  document.querySelectorAll('#menu button').forEach(b => b.setAttribute('aria-checked', b.dataset.e === e));
+  $('#efftxt').textContent = e[0].toUpperCase() + e.slice(1);
+  const lv = {low:1, medium:2, high:3}[e];
+  document.querySelectorAll('#effbars i').forEach((b, k) => b.classList.toggle('on', k < lv));
+  $('#effbtn').setAttribute('aria-label', `Response effort: ${e}`);
+  try { localStorage.setItem('effort', e); } catch(x) {}
+}
+const menu = $('#menu'), effbtn = $('#effbtn');
+function openMenu(open){
+  menu.hidden = !open; effbtn.setAttribute('aria-expanded', open);
+  if (open) (menu.querySelector('[aria-checked=true]') || menu.querySelector('button')).focus();
+}
+effbtn.addEventListener('click', e => { e.stopPropagation(); openMenu(menu.hidden); });
+menu.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { setEffort(b.dataset.e); openMenu(false); input.focus(); }));
+menu.addEventListener('keydown', e => {
+  const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); items[(i+1) % items.length].focus(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); items[(i+items.length-1) % items.length].focus(); }
+  if (e.key === 'Escape') { openMenu(false); effbtn.focus(); }
+});
+document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) openMenu(false); });
+setEffort(effort);
+
+const THINK = {
+  low: ['Thinking…','Typing…','On it…'],
+  medium: ['Thinking…','Pondering…','Mulling it over…','Considering…','Composing…'],
+  high: ['Thinking…','Reasoning…','Weighing options…','Connecting the dots…','Reflecting…','Double-checking…','Composing…']
+};
+function thinkWord(m){ const w = THINK[m.eff || 'medium']; return w[(m.tick || 0) % w.length]; }
+setInterval(() => {
+  const el = thread.querySelector('.typing span'); if (!el) return;
+  const m = msgs.find(x => x.pending); if (!m) return;
+  el.classList.add('out');
+  setTimeout(() => { m.tick = (m.tick || 0) + 1; el.textContent = thinkWord(m); el.classList.remove('out'); }, 250);
+}, 2200);
+function cur(m){ return m.versions ? m.versions[m.v] : m.text; }
+
+function render(){
+  const last = msgs.length - 1;
+  const lastAi = msgs.map(m => m.role).lastIndexOf('assistant');
+  const lastMe = msgs.map(m => m.role).lastIndexOf('user');
+  let h = `<div class="stamp"><b>iMessage</b><br>Today ${esc(fmtTime(started))}</div>`;
+  msgs.forEach((m, i) => {
+    const nx = msgs[i+1], pv = msgs[i-1];
+    const tail = !nx || nx.role !== m.role;
+    const cont = pv && pv.role === m.role;
+    const cls = (m.role === 'user' ? 'me' : 'ai') + (tail ? ' tail' : '') + (cont ? ' cont' : '');
+    if (m.role === 'user') {
+      h += `<div class="row ${cls}${m.fresh ? ' pop' : ''}"><div class="b">${esc(m.text)}</div>`;
+      if (i === lastMe) h += `<div class="meta"><span class="efftag">${esc(m.effort)} effort</span> · <span>${busy ? 'Delivered' : 'Read'}</span></div>`;
+      h += `</div>`;
+    } else {
+      const text = cur(m);
+      const body = m.pending && !text ? `<div class="b typing" role="status"><span>${esc(thinkWord(m))}</span></div>`
+                 : `<div class="b${m.err ? ' err' : ''}">${esc(text)}</div>`;
+      h += `<div class="row ${cls}${m.fresh ? ' pop' : ''}">${body}`;
+      if (!m.pending) {
+        h += `<div class="meta">`;
+        if (m.versions.length > 1) h += `<button class="tool" data-act="prev" data-i="${i}" aria-label="Previous version" ${m.v === 0 ? 'disabled' : ''}>${ICON.prev}</button><span class="ver">${m.v+1}/${m.versions.length}</span><button class="tool" data-act="next" data-i="${i}" aria-label="Next version" ${m.v === m.versions.length-1 ? 'disabled' : ''}>${ICON.next}</button>`;
+        if (i === lastAi && i === last) h += `<button class="tool" data-act="regen" data-i="${i}" title="Regenerate" aria-label="Regenerate response" ${busy ? 'disabled' : ''}>${ICON.regen}</button>`;
+        if (!m.err) h += `<button class="tool" data-act="copy" data-i="${i}" title="Copy" aria-label="Copy message">${ICON.copy}</button>`;
+        h += `</div>`;
+      }
+      h += `</div>`;
+    }
+    m.fresh = false;
+  });
+  thread.innerHTML = h;
+  thread.scrollTop = thread.scrollHeight;
+  syncSend();
+}
+
+function syncSend(){
+  if (busy) { send.disabled = false; send.classList.add('stop'); send.innerHTML = ICON.stop; send.setAttribute('aria-label','Stop'); }
+  else { send.classList.remove('stop'); send.innerHTML = ICON.send; send.setAttribute('aria-label','Send'); send.disabled = !input.value.trim(); }
+}
+
+// ---- scripted replies ----
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  const t = setTimeout(res, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); rej(Object.assign(new Error('aborted'), {name:'AbortError'})); }, {once:true});
+});
+const pick = (arr, avoid) => { const c = arr.filter(x => !avoid.includes(x)); const l = c.length ? c : arr; return l[Math.floor(Math.random() * l.length)]; };
+const recentAi = () => msgs.filter(x => x.role === 'assistant').slice(-6).map(cur);
+
+const REFLECT = {i:'you', me:'you', my:'your', am:'are', "i'm":"you're", im:"you're", mine:'yours', myself:'yourself', you:'I', your:'my', yours:'mine', "you're":"I'm", are:'am', was:'were'};
+const reflect = s => s.toLowerCase().replace(/[.!?]+$/,'').split(/\s+/).map(w => REFLECT[w] || w).join(' ');
+const RULES = [
+  [/^(hi+|hey+|hello|yo|sup|hiya|howdy)\b/i, ["hey!! 😊", "heyy what's going on", "hi hi! how's it going?"]],
+  [/how (are|r) (you|u)|how's it going|hows it going|how you doing|wyd|what are you (up to|doing)/i, ["pretty good! just chilling tbh. you?", "not bad, kinda tired lol. how about you?", "good good, just made coffee ☕ what about you?"]],
+  [/\b(who (is|r|are) (this|you|u)|your name|ur name)\b/i, ["lol it's jordan 😅", "jordan! did you not save my number 😂"]],
+  [/\b(are|r) (you|u) (a )?(bot|ai|robot|real|human)\b/i, ["haha why do you ask 👀", "lol what makes you say that"]],
+  [/\b(bye|gtg|got to go|gotta go|ttyl|good ?night|gn)\b/i, ["ok talk later! 👋", "byee 😊", "night! ttyl"]],
+  [/\b(thanks|thank you|thx|ty)\b/i, ["of course!", "anytime 🙂", "np!"]],
+  [/\b(lol|lmao|haha+|😂|🤣)\b/i, ["😂😂", "lmao right", "hahaha stop"]],
+  [/\b(sad|down|upset|stressed|anxious|lonely|bad day)\b/i, ["aw I'm sorry 😕 what happened?", "ugh that sucks. want to talk about it?", "sending hugs 🫂 what's going on?"]],
+  [/\b(happy|excited|great|amazing|awesome|good news)\b/i, ["yay!! love that 🎉", "omg that's great, tell me more", "ok that made my day lol"]],
+  [/\b(tired|sleepy|exhausted)\b/i, ["same honestly 😴", "go take a nap lol", "long day?"]],
+  [/\b(bored|nothing to do)\b/i, ["same lol. wanna get food later?", "watch something! I've been rewatching an old show", "go on a walk maybe?"]],
+  [/\b(hungry|food|eat|dinner|lunch|breakfast|pizza|tacos)\b/i, ["ooh what are you getting?", "now I'm hungry too 😩", "tacos. always tacos 🌮"]],
+  [/\b(work|job|boss|meeting|school|class|exam|homework)\b/i, ["ugh how's that going?", "you got this 💪", "is it almost over at least?"]],
+  [/\b(weather|rain|raining|snow|sunny|cold|hot)\b/i, ["right?? it's so weird out today", "ugh I wish it was warmer", "perfect weather to stay in honestly"]],
+  [/\b(movie|show|netflix|watch|series)\b/i, ["ooh what are you watching?", "is it good? I need something new", "no spoilers lol"]],
+  [/\b(weekend|tonight|tomorrow|plans)\b/i, ["no plans yet! you?", "honestly just resting lol", "we should do something!"]],
+  [/^(yes|yeah|yep|yup|ya|sure|ok|okay|k|cool|nice)\b/i, ["nice 😊", "ok cool", "haha ok"]],
+  [/^(no|nope|nah|not really)\b/i, ["fair lol", "haha ok ok", "oh ok, no worries"]],
+  [/\bi (feel|felt) (.+)/i, m => [`why do you feel ${reflect(m[2])}?`, `aw, ${reflect(m[2])}? what's up?`]],
+  [/\bi'?m (.+)/i, m => m[1].split(' ').length <= 4 ? [`wait why are you ${reflect(m[1])}?`, `${reflect(m[1])}? how come`] : null],
+  [/\bi (want|need) (.+)/i, m => [`what would you do if you got ${reflect(m[2])}?`, `ooh why ${reflect(m[2])}?`]],
+  [/\?\s*$/, ["hmm good question honestly", "idk what do you think?", "lol I'd have to think about that"]]
+];
+const FALLBACK = ["haha yeah", "wait tell me more", "oh really?", "lol fair", "ok and then?", "omg", "true true", "hmm interesting 🤔"];
+function rulesReply(text, avoid = recentAi()){
+  for (const [re, out] of RULES) {
+    const mm = text.match(re); if (!mm) continue;
+    const opts = typeof out === 'function' ? out(mm) : out;
+    if (opts) return pick(opts, avoid);
+  }
+  return pick(FALLBACK, avoid);
+}
+const NUDGES = [
+  ["you still there? 👀", "lol did I lose you", "helloooo", "anyway what are you up to rn?"],
+  ["no worries, text me whenever 🙂", "ok I'll let you go, talk later!", "all good, catch you later 👋"]
+];
+
+// Typing delay scales with the effort setting, so "high" visibly thinks longer
+const DELAY = {low:[400, 500], medium:[800, 900], high:[1800, 1600]};   // [min, random extra] in ms
+
+async function respond(aiIndex){
+  const m = msgs[aiIndex];
+  const userEffort = msgs[aiIndex-1]?.effort || effort;
+  m.pending = true; m.err = false; m.eff = userEffort; m.tick = 0;
+  m.versions.push(''); m.v = m.versions.length - 1;
+  busy = new AbortController();
+  const signal = busy.signal;
+  render();
+  try {
+    const [min, extra] = DELAY[userEffort] || DELAY.medium;
+    await sleep(min + Math.random() * extra, signal);
+    const avoid = recentAi().concat(m.versions);   // regenerate never repeats an earlier version
+    if (m.nudge) m.versions[m.v] = pick(NUDGES[m.nudge - 1], avoid);
+    else {
+      const lastUser = [...msgs.slice(0, aiIndex)].reverse().find(x => x.role === 'user');
+      m.versions[m.v] = rulesReply(lastUser ? lastUser.text : '', avoid);
+    }
+  } catch (e) {
+    if (!m.versions[m.v]) m.versions[m.v] = 'Stopped.';
+  }
+  m.pending = false; busy = null;
+  render();
+  armIdle();
+}
+
+// ---- unprompted follow-up after 10 s of inactivity (once per silence) ----
+const IDLE_MS = 10000;
+let idleT, nudged = 0; const MAX_NUDGES = 2;
+function armIdle(){
+  if (!introDone) return;
+  clearTimeout(idleT);
+  if (nudged >= MAX_NUDGES) return;
+  idleT = setTimeout(() => {
+    if (busy || nudged >= MAX_NUDGES || document.hidden) return armIdle();
+    nudged++;
+    msgs.push({role:'assistant', versions:[], v:0, fresh:true, nudge:nudged});
+    respond(msgs.length - 1);
+  }, IDLE_MS);
+}
+['keydown','pointerdown','input'].forEach(ev => document.addEventListener(ev, () => { if (!busy) armIdle(); }, true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) armIdle(); });
+
+function submit(){
+  if (busy) { busy.abort(); return; }
+  const t = input.value.trim(); if (!t) return;
+  input.value = ''; autosize();
+  nudged = 0;
+  msgs.push({role:'user', text:t, effort, fresh:true});
+  msgs.push({role:'assistant', versions:[], v:0, fresh:true});
+  respond(msgs.length - 1);
+}
+
+form.addEventListener('submit', e => { e.preventDefault(); submit(); });
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
+function autosize(){ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; syncSend(); }
+input.addEventListener('input', autosize);
+
+thread.addEventListener('click', async e => {
+  const b = e.target.closest('.tool'); if (!b || b.disabled) return;
+  const i = +b.dataset.i, m = msgs[i];
+  if (b.dataset.act === 'prev') { m.v--; render(); }
+  else if (b.dataset.act === 'next') { m.v++; render(); }
+  else if (b.dataset.act === 'regen' && !busy) {
+    if (m.err) { m.versions.pop(); m.err = false; }
+    respond(i);
+  } else if (b.dataset.act === 'copy') {
+    try { await navigator.clipboard.writeText(cur(m)); b.innerHTML = '✓'; setTimeout(() => render(), 900); } catch(x) {}
+  }
+});
+
+$('#clear').addEventListener('click', () => { if (busy) busy.abort(); msgs = []; seed(); input.focus(); });
+
+function seed(){
+  msgs = [{role:'assistant', versions:["hey! what's up? 👋"], v:0}];
+  nudged = 0;
+  render();
+  armIdle();
+}
+
+// ---- on-screen keyboard (desktop phone frame only) ----
+const kb = $('#kb'), keysEl = $('#keys'), footer = document.querySelector('footer');
+const desk = matchMedia('(min-width:601px) and (min-height:701px)');
+const LAYERS = {
+  abc: [['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l'],['⇧','z','x','c','v','b','n','m','⌫'],['123','🙂','space','return']],
+  num: [['1','2','3','4','5','6','7','8','9','0'],['-','/',':',';','(',')','$','&','@','"'],['#+=','.',',','?','!',"'",'⌫'],['ABC','🙂','space','return']],
+  sym: [['[',']','{','}','#','%','^','*','+','='],['_','\\','|','~','<','>','€','£','¥','•'],['123','.',',','?','!',"'",'⌫'],['ABC','🙂','space','return']]
+};
+const SHIFT = '<svg viewBox="0 0 24 24"><path d="M12 4 3.5 13H8v6h8v-6h4.5z" fill="FILL" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const BKSP = '<svg viewBox="0 0 24 24"><path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m11 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+let layer = 'abc', shift = 1, caps = false, lastShift = 0; // shift: auto-capitalise first letter
+function drawKeys(){
+  sig = layer + (shift||caps) + !!input.value.trim();
+  keysEl.innerHTML = LAYERS[layer].map((row, r) => `<div class="kr"${layer==='abc'&&r===1?' style="padding:0 calc((100% - 54px)/20)"':''}>` + row.map(k => {
+    if (k === '⇧') return `<button class="k fn sh${shift||caps?' on':''}" data-k="shift" tabindex="-1" aria-label="Shift">${SHIFT.replace('FILL', caps||shift ? 'currentColor':'none')}</button>`;
+    if (k === '⌫') return `<button class="k fn" data-k="bksp" tabindex="-1" aria-label="Delete">${BKSP}</button>`;
+    if (k === '123' || k === 'ABC' || k === '#+=') return `<button class="k fn" data-k="layer" data-to="${k==='ABC'?'abc':k==='123'?'num':'sym'}" tabindex="-1">${k}</button>`;
+    if (k === '🙂') return `<button class="k fn" data-k="txt" data-c="🙂" tabindex="-1" style="font-size:20px">🙂</button>`;
+    if (k === 'space') return `<button class="k space" data-k="txt" data-c=" " tabindex="-1">space</button>`;
+    if (k === 'return') return `<button class="k fn ret${input.value.trim()?' go':''}" data-k="ret" tabindex="-1">${input.value.trim()?'send':'return'}</button>`;
+    const c = layer === 'abc' && (shift || caps) ? k.toUpperCase() : k;
+    return `<button class="k${layer==='abc'?'':(row.length===7?' wide':'')}" data-k="txt" data-c="${esc(c)}" tabindex="-1">${esc(c)}</button>`;
+  }).join('') + '</div>').join('');
+}
+function insert(t){
+  const a = input.selectionStart ?? input.value.length, b = input.selectionEnd ?? a;
+  input.setRangeText(t, a, b, 'end'); autosize();
+}
+function del(){
+  let a = input.selectionStart, b = input.selectionEnd;
+  if (a === b) { if (!a) return; const ch = [...input.value.slice(0, a)].pop(); a -= ch.length; }
+  input.setRangeText('', a, b, 'end'); autosize();
+}
+function autoShift(){ const v = input.value.slice(0, input.selectionStart); shift = !caps && (!v.trim() || /[.!?]\s$/.test(v)) ? 1 : 0; }
+let rep;
+keysEl.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.k'); if (!b) return;
+  e.preventDefault(); input.focus();
+  const k = b.dataset.k;
+  if (k === 'txt') { insert(b.dataset.c); if (shift && !caps) shift = 0; if (b.dataset.c === ' ' && layer !== 'abc') layer = 'abc'; if (b.dataset.c === ' ') autoShift(); }
+  else if (k === 'bksp') { del(); clearInterval(rep); const t0 = setTimeout(() => { rep = setInterval(del, 70); }, 400); rep = t0; b.addEventListener('pointerup', () => { clearTimeout(t0); clearInterval(rep); }, {once:true}); b.addEventListener('pointerleave', () => { clearTimeout(t0); clearInterval(rep); }, {once:true}); autoShift(); }
+  else if (k === 'shift') { const now = Date.now(); if (caps) { caps = false; shift = 0; } else if (now - lastShift < 300) { caps = true; } else shift = shift ? 0 : 1; lastShift = now; }
+  else if (k === 'layer') layer = b.dataset.to;
+  else if (k === 'ret') { if (input.value.trim()) { submit(); layer = 'abc'; shift = 1; } else insert('\n'); }
+  drawKeys();
+});
+window.addEventListener('pointerup', () => clearInterval(rep));
+function showKb(on){
+  on = on && desk.matches;
+  if (on === !kb.hidden) return;
+  kb.hidden = !on; footer.classList.toggle('kbon', on);
+  if (on) { autoShift(); drawKeys(); }
+  thread.scrollTop = thread.scrollHeight;
+}
+input.addEventListener('focus', () => showKb(true));
+thread.addEventListener('pointerdown', () => { input.blur(); showKb(false); });
+document.querySelector('header').addEventListener('pointerdown', () => showKb(false));
+let sig = '';
+input.addEventListener('input', () => { if (kb.hidden) return; autoShift(); const n = layer + (shift||caps) + !!input.value.trim(); if (n !== sig) drawKeys(); });
+desk.addEventListener('change', () => showKb(document.activeElement === input));
+// physical keys light up the matching on-screen key
+document.addEventListener('keydown', e => {
+  if (kb.hidden || e.metaKey || e.ctrlKey) return;
+  let sel;
+  if (e.key === 'Backspace') sel = '[data-k=bksp]';
+  else if (e.key === 'Enter') sel = '[data-k=ret]';
+  else if (e.key === ' ') sel = '[data-c=" "]';
+  else if (e.key === 'Shift') sel = '[data-k=shift]';
+  else if (e.key.length === 1) {
+    const want = e.key.toLowerCase();
+    const to = LAYERS.abc.flat().includes(want) ? 'abc' : LAYERS.num.flat().includes(e.key) ? 'num' : LAYERS.sym.flat().includes(e.key) ? 'sym' : null;
+    if (to && to !== layer) { layer = to; drawKeys(); }
+    const btn = [...keysEl.querySelectorAll('[data-k=txt]')].find(b => b.dataset.c.toLowerCase() === want);
+    if (btn) { btn.classList.add('hit','pop'); setTimeout(() => btn.classList.remove('hit','pop'), 120); }
+    return;
+  }
+  const btn = sel && keysEl.querySelector(sel);
+  if (btn) { btn.classList.add('hit'); setTimeout(() => btn.classList.remove('hit'), 120); }
+});
+let introDone = false;
+const intro = $('#intro');
+function closeIntro(){
+  if (introDone) return;
+  introDone = true;
+  intro.classList.add('out');
+  setTimeout(() => { intro.hidden = true; }, 380);
+  input.focus();
+  armIdle();
+}
+$('#introGo').addEventListener('click', closeIntro);
+intro.addEventListener('keydown', e => { if (e.key === 'Escape') closeIntro(); });
+$('#introGo').focus();
+seed();
+
+}
+</script>
+</body>
+</html>
